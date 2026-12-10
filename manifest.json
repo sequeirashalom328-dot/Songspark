@@ -1,0 +1,12 @@
+{
+  "name": "SongSpark",
+  "short_name": "SongSpark",
+  "description": "Make your own song and share it. Free.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#150f24",
+  "theme_color": "#e0357a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

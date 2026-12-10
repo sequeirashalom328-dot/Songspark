@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SongSpark</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#e0357a">
+<link rel="icon" href="icon.svg">
+<meta name="claude:search" content="SongSpark is a free song-making app. Build a beat and melody on a pad, write lyrics, pick a style, record your voice, then publish to a trending feed. Viewers get 10 free plays before an ad break. Similar to simple music makers and short-form song sharing apps.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#f3eefb;--ink:#241838;--card:#fff;--line:#d9cdee;--hot:#e0357a;--cool:#1b9aaa;--on:#241838;--onink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150f24;--ink:#f1eafc;--card:#221a38;--line:#3a2d5c;--hot:#ff5c9d;--cool:#4fd1de;--on:#f1eafc;--onink:#150f24;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#150f24;--ink:#f1eafc;--card:#221a38;--line:#3a2d5c;--hot:#ff5c9d;--cool:#4fd1de;--on:#f1eafc;--onink:#150f24;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:20}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:28px;margin:0 0 4px;letter-spacing:-.5px}
+h2{font-size:17px;margin:18px 0 8px}
+p{margin:0 0 10px;line-height:1.4}
+.sub{opacity:.7;font-size:14px}
+input,textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:10px}
+textarea{min-height:80px;resize:vertical}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 14px;background:var(--on);color:var(--onink);font-weight:600}
+button.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+button.hot{background:var(--hot);color:#fff}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--cool);outline-offset:2px}
+.tabs{display:flex;gap:8px;margin:14px 0}
+.tabs button{flex:1}
+.row{display:flex;gap:8px;align-items:center}
+.grid{display:grid;grid-template-columns:64px repeat(8,1fr);gap:4px;align-items:center}
+.grid span{font-size:13px}
+.cell{aspect-ratio:1;padding:0;border-radius:8px;background:var(--card);border:2px solid var(--line);color:var(--ink);font-size:12px}
+.cell.on{background:var(--hot);border-color:var(--hot);color:#fff}
+.cell.m.on{background:var(--cool);border-color:var(--cool);color:#06222a}
+.cell.now{outline:3px solid var(--ink)}
+.song{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.song b{display:block;font-size:17px}
+.ad{position:fixed;inset:0;background:rgba(10,5,20,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:30;padding:24px;text-align:center}
+.ad .box{width:100%;max-width:320px;height:160px;border-radius:16px;background:linear-gradient(135deg,#e0357a,#1b9aaa);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="ad" id="ad" hidden role="dialog" aria-label="Ad break">
+<h2>Ad break</h2><div class="box">Your ad here</div>
+<p>You used your 10 free plays. Watch the ad to get 10 more.</p>
+<button id="adBtn" class="hot" disabled>Wait 5s</button>
+</div>
+<script>
+const STY={'Lo-fi':{bpm:78,sc:[0,3,5,7,10],base:220},'Pop':{bpm:112,sc:[0,2,4,7,9],base:261.6},'Chill':{bpm:92,sc:[0,2,4,7,9],base:196}};
+const LIMIT=10;
+const mk=(k,s,m)=>({kick:k,snare:s,hat:[1,0,1,0,1,0,1,0],mel:m});
+let S={user:'',views:0,songs:[
+{id:1,title:'Sunday Rain',by:'mira',style:'Lo-fi',pat:mk([1,0,0,0,1,0,0,1],[0,0,1,0,0,0,1,0],[1,0,3,0,4,0,3,2]),lyrics:'Rain on the window, slow coffee morning',plays:482},
+{id:2,title:'Neon Bus',by:'kojo',style:'Pop',pat:mk([1,0,1,0,1,0,1,0],[0,0,1,0,0,0,1,0],[5,0,4,0,5,3,0,1]),lyrics:'Last bus home with the city glowing',plays:317},
+{id:3,title:'Tiny Waves',by:'sana',style:'Chill',pat:mk([1,0,0,0,0,0,1,0],[0,0,0,0,1,0,0,0],[2,3,0,4,0,3,2,0]),lyrics:'Small waves, small worries',plays:140}]};
+try{const r=localStorage.getItem('songspark');if(r){const d=JSON.parse(r);if(d&&d.songs)S=d}}catch(e){}
+const save=()=>{try{localStorage.setItem('songspark',JSON.stringify(S))}catch(e){}};
+let tab='make',draft={title:'',style:'Lo-fi',pat:mk(Array(8).fill(0),Array(8).fill(0),Array(8).fill(0)),lyrics:'',voice:''},timer=null,step=-1,AC,rec=null,msg='';
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function ac(){if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();return AC}
+function noise(t,d,f,v){const c=ac(),n=c.createBuffer(1,c.sampleRate*d,c.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1;const s=c.createBufferSource(),h=c.createBiquadFilter(),g=c.createGain();s.buffer=n;h.type='highpass';h.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(h).connect(g).connect(c.destination);s.start(t)}
+function tone(t,fr,d,type,v,end){const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(fr,t);if(end)o.frequency.exponentialRampToValueAtTime(end,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(c.destination);o.start(t);o.stop(t+d)}
+function hit(song,i){const c=ac(),t=c.currentTime,p=song.pat,st=STY[song.style];
+ if(p.kick[i])tone(t,150,.2,'sine',.9,40);if(p.snare[i])noise(t,.15,1200,.5);if(p.hat[i])noise(t,.05,6000,.25);
+ if(p.mel[i])tone(t,st.base*Math.pow(2,st.sc[p.mel[i]-1]/12)*2,.3,'triangle',.3)}
+function stop(){clearInterval(timer);timer=null;step=-1;if(window.vo){vo.pause();vo=null}paint()}
+function play(song){stop();let n=0;const ms=60000/STY[song.style].bpm/2;
+ if(song.voice){try{window.vo=new Audio(song.voice);vo.play()}catch(e){}}
+ timer=setInterval(()=>{step=n%8;hit(song,step);n++;if(n>=16)stop();else paintStep()},ms);}
+function paintStep(){document.querySelectorAll('.cell').forEach(c=>c.classList.toggle('now',+c.dataset.i===step))}
+function view(){
+ if(!S.user)return `<h1>SongSpark</h1><p class="sub">Make a song, publish it, get discovered. Free for everyone.</p><h2>Create your account</h2><input id="nm" placeholder="Pick a username" maxlength="20" aria-label="Username"><p></p><button id="go" class="hot">Start making</button>`;
+ const left=Math.max(0,LIMIT-S.views);
+ let h=`<div class="row" style="justify-content:space-between"><h1>SongSpark</h1><span class="sub">@${esc(S.user)}</span></div>
+ <div class="tabs"><button data-t="make" class="${tab==='make'?'':'alt'}">Make</button><button data-t="trend" class="${tab==='trend'?'':'alt'}">Trending</button></div>`;
+ if(tab==='make'){
+  h+=`<input id="ti" placeholder="Song title" maxlength="40" value="${esc(draft.title)}" aria-label="Song title"><h2>Style</h2><select id="st" aria-label="Style">${Object.keys(STY).map(k=>`<option ${k===draft.style?'selected':''}>${k}</option>`).join('')}</select>
+  <h2>Beat and melody</h2><p class="sub">Tap the squares. Melody squares cycle through 5 notes.</p><div class="grid">`;
+  [['Kick','kick'],['Snare','snare'],['Hat','hat'],['Melody','mel']].forEach(([l,k])=>{h+=`<span>${l}</span>`+draft.pat[k].map((v,i)=>`<button class="cell ${k==='mel'?'m':''} ${v?'on':''}" data-k="${k}" data-i="${i}" aria-label="${l} step ${i+1}">${k==='mel'&&v?v:''}</button>`).join('')});
+  h+=`</div><h2>Lyrics</h2><textarea id="ly" placeholder="Write your lyrics here" aria-label="Lyrics">${esc(draft.lyrics)}</textarea>
+  <h2>Voice</h2><div class="row"><button id="rc" class="alt">${rec?'Stop recording':'Record voice (8s)'}</button><span class="sub">${draft.voice?'Voice added':'No voice yet'}</span></div>
+  <p></p><div class="row"><button id="pv" class="alt">${timer?'Stop':'Preview'}</button><button id="pub" class="hot">Publish song</button></div><p class="sub" style="margin-top:10px">${esc(msg)}</p>`;
+ }else{
+  h+=`<p class="sub">${left} free plays left. After that, a short ad break.</p>`;
+  [...S.songs].sort((a,b)=>b.plays-a.plays).forEach((s,i)=>{h+=`<div class="song"><div><b>${i+1}. ${esc(s.title)}</b><span class="sub">@${esc(s.by)} · ${s.style} · ${s.plays} plays</span><p class="sub" style="margin:4px 0 0">${esc(s.lyrics).slice(0,70)}</p></div><button data-p="${s.id}" class="hot">Play</button></div>`});
+ }
+ return h}
+function paint(){const a=document.activeElement&&document.activeElement.id;$('#app').innerHTML=view();if(a&&$('#'+a)&&!/^(ti|ly)$/.test(a)){}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='go'){const v=$('#nm').value.trim();if(v){S.user=v;save();paint()}return}
+ if(b.dataset.t){tab=b.dataset.t;stop();return}
+ if(b.dataset.k){const k=b.dataset.k,i=+b.dataset.i,a=draft.pat[k];a[i]=k==='mel'?(a[i]+1)%6:a[i]?0:1;paint();return}
+ if(b.id==='pv'){if(timer)stop();else{sync();play(draft);paint()}return}
+ if(b.id==='rc'){toggleRec();return}
+ if(b.id==='pub'){sync();if(!draft.title.trim()){msg='Add a title first.';paint();return}
+  S.songs.push({id:Date.now(),title:draft.title.trim(),by:S.user,style:draft.style,pat:JSON.parse(JSON.stringify(draft.pat)),lyrics:draft.lyrics,voice:draft.voice,plays:0});
+  save();draft={title:'',style:draft.style,pat:mk(Array(8).fill(0),Array(8).fill(0),Array(8).fill(0)),lyrics:'',voice:''};msg='Published! Find it in Trending.';stop();return}
+ if(b.dataset.p){const s=S.songs.find(x=>x.id==b.dataset.p);if(S.views>=LIMIT){ad();return}S.views++;s.plays++;save();play(s);paint()}
+});
+function sync(){const t=$('#ti'),l=$('#ly'),s=$('#st');if(t)draft.title=t.value;if(l)draft.lyrics=l.value;if(s)draft.style=s.value}
+document.addEventListener('change',e=>{if(e.target.id==='st'){sync()}});
+async function toggleRec(){sync();
+ if(rec){rec.stop();return}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),r=new MediaRecorder(st),ch=[];
+  r.ondataavailable=e=>ch.push(e.data);
+  r.onstop=()=>{st.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>{draft.voice=f.result;rec=null;msg='Voice recorded.';paint()};f.readAsDataURL(new Blob(ch))};
+  r.start();rec=r;setTimeout(()=>{if(rec===r&&r.state==='recording')r.stop()},8000);paint()}
+ catch(e){rec=null;msg='Microphone is not available here. You can still make a song with the pad and lyrics.';paint()}}
+function ad(){stop();const el=$('#ad'),b=$('#adBtn');el.hidden=false;let n=5;b.disabled=true;b.textContent='Wait '+n+'s';
+ const iv=setInterval(()=>{n--;if(n>0)b.textContent='Wait '+n+'s';else{clearInterval(iv);b.disabled=false;b.textContent='Continue'}},1000)}
+$('#adBtn').onclick=()=>{S.views=0;save();$('#ad').hidden=true;paint()};
+paint();
+</script>
+</body>
+</html>
